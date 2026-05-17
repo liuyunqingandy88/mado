@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MADO - Multi-Agent Dev Orchestrator</title>
+<style>
+:root{--bg:#0d1117;--card:#161b22;--border:#30363d;--text:#c9d1d9;--green:#3fb950;--red:#f85149;--yellow:#d2991d;--blue:#58a6ff}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;min-height:100vh}
+.header{background:var(--card);border-bottom:1px solid var(--border);padding:16px 24px;display:flex;align-items:center;gap:12px}
+.header h1{font-size:18px;background:linear-gradient(135deg,#58a6ff,#3fb950);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.badge{padding:2px 8px;border-radius:12px;font-size:11px;background:#1f6feb22;color:var(--blue);border:1px solid #1f6feb44}
+.container{max-width:1400px;margin:0 auto;padding:24px;display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.panel{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:20px}
+.panel h2{font-size:14px;margin-bottom:12px;color:var(--text);display:flex;align-items:center;gap:8px}
+textarea{width:100%;height:280px;background:#0d1117;color:var(--text);border:1px solid var(--border);border-radius:6px;padding:12px;font-family:'JetBrains Mono','Fira Code',monospace;font-size:13px;resize:vertical}
+select,input{background:#0d1117;color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px 12px;font-size:13px;width:100%;margin-bottom:10px}
+.btn{background:#238636;color:#fff;border:none;padding:10px 24px;border-radius:6px;cursor:pointer;font-size:14px;font-weight:600;width:100%}
+.btn:hover{background:#2ea043}
+.btn:disabled{opacity:0.5;cursor:not-allowed}
+.result{grid-column:1/-1;min-height:200px;max-height:600px;overflow-y:auto}
+.status-ok{color:var(--green)}.status-warning{color:var(--yellow)}.status-error{color:var(--red)}
+.finding{padding:8px 12px;margin:4px 0;background:#1f6feb0a;border-left:3px solid var(--blue);border-radius:0 4px 4px 0;font-size:13px}
+.finding.P0{border-left-color:var(--red)}.finding.P1{border-left-color:var(--yellow)}.finding.P2{border-left-color:var(--blue)}
+.token-bar{height:4px;background:var(--border);border-radius:2px;margin:8px 0;overflow:hidden}
+.token-bar-fill{height:100%;background:linear-gradient(90deg,var(--green),var(--blue));border-radius:2px}
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:12px 0}
+.stat{padding:12px;background:#0d1117;border-radius:6px;text-align:center}
+.stat .num{font-size:24px;font-weight:700;color:var(--blue)}
+.stat .label{font-size:11px;color:#8b949e;margin-top:4px}
+#loading{display:none;text-align:center;padding:20px;color:var(--yellow)}
+.spinner{display:inline-block;width:20px;height:20px;border:2px solid var(--border);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite;margin-right:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:768px){.container{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>⚡ MADO</h1>
+  <span class="badge">Multi-Agent</span>
+  <span class="badge" style="background:#3fb95022;color:var(--green);border-color:#3fb95044">v0.1.0</span>
+  <span style="margin-left:auto;font-size:12px;color:#8b949e">MiMo Orbit 百亿Token计划</span>
+</div>
+<div class="container">
+  <div class="panel">
+    <h2>📥 输入代码</h2>
+    <select id="language">
+      <option value="python">Python</option>
+      <option value="javascript">JavaScript</option>
+      <option value="typescript">TypeScript</option>
+      <option value="go">Go</option>
+      <option value="rust">Rust</option>
+      <option value="java">Java</option>
+    </select>
+    <input id="filepath" placeholder="文件路径 (可选)" value="example.py">
+    <textarea id="code" placeholder="粘贴代码到此处...">def get_user(user_id):
+    query = "SELECT * FROM users WHERE id = " + user_id
+    password = "admin123"
+    return db.execute(query)
+
+class UserService:
+    def __init__(self):
+        self.api_key = "sk-abc123def456"
+
+    def process(self, data):
+        result = []
+        for item in data:
+            if item['type'] == 'A':
+                result.append(item['value'] * 2)
+            elif item['type'] == 'B':
+                result.append(item['value'] * 3)
+        return result</textarea>
+    <button class="btn" id="analyzeBtn" onclick="runAnalysis()">🔍 启动多 Agent 分析</button>
+    <div id="loading"><span class="spinner"></span>多 Agent 协作分析中...</div>
+  </div>
+  <div class="panel">
+    <h2>📊 实时 Token 统计</h2>
+    <div class="stats-grid">
+      <div class="stat"><div class="num" id="totalTokens">0</div><div class="label">总 Token 消耗</div></div>
+      <div class="stat"><div class="num" id="totalReqs">0</div><div class="label">API 请求数</div></div>
+      <div class="stat"><div class="num" id="avgTokens">0</div><div class="label">平均 Token/请求</div></div>
+      <div class="stat"><div class="num" id="agentCount">3</div><div class="label">协作 Agent 数</div></div>
+    </div>
+    <div class="token-bar"><div class="token-bar-fill" id="tokenBar" style="width:0%"></div></div>
+    <div style="font-size:11px;color:#8b949e">每日预算: 8,000,000 tokens</div>
+    <div style="margin-top:16px">
+      <h2 style="margin-bottom:8px">🤖 Agent 工作流</h2>
+      <div style="font-size:12px;color:#8b949e;line-height:1.8">
+        <div>┌─ <b>CodeAnalyzer</b> → 结构分析 & 反模式检测</div>
+        <div>├─ <b>SecurityScanner</b> → OWASP 漏洞扫描 (并行)</div>
+        <div>└─ <b>Refactor</b> → 整合发现 → 重构计划</div>
+      </div>
+    </div>
+  </div>
+  <div class="panel result" id="result">
+    <h2>📋 分析结果</h2>
+    <p style="color:#8b949e">点击"启动多 Agent 分析"查看结果</p>
+  </div>
+</div>
+<script>
+async function runAnalysis(){
+  const btn=document.getElementById('analyzeBtn');
+  const loading=document.getElementById('loading');
+  const result=document.getElementById('result');
+  btn.disabled=true;
+  loading.style.display='block';
+  result.innerHTML='<h2>📋 分析结果</h2><p style="color:#d2991d">Agent 协作中...</p>';
+  try{
+    const resp=await fetch('/api/analyze',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        code:document.getElementById('code').value,
+        language:document.getElementById('language').value,
+        file_path:document.getElementById('filepath').value
+      })
+    });
+    const data=await resp.json();
+    if(data.error){result.innerHTML=`<h2>📋 分析结果</h2><p class="status-error">错误: ${data.error}</p>`;return}
+    let html=`<h2>📋 分析结果 <span class="status-${data.status}">${data.status.toUpperCase()}</span></h2>`;
+    html+=`<p style="font-size:12px;color:#8b949e;margin:8px 0">📁 ${data.repo} | ⏱ ${data.elapsed_seconds}s | 🔢 ${data.total_tokens.toLocaleString()} tokens</p>`;
+    html+=`<p style="margin:8px 0">${data.summary}</p>`;
+    html+='<h3 style="font-size:13px;margin:12px 0 6px">合并行动计划</h3>';
+    (data.consolidated_plan||[]).forEach(f=>{
+      html+=`<div class="finding ${f.priority}"><b>[${f.priority}]</b> [${f.category}] ${f.description}<br><span style="color:#58a6ff">→ ${f.action.substring(0,200)}</span></div>`;
+    });
+    if(!data.consolidated_plan||data.consolidated_plan.length===0){
+      html+='<p style="color:#8b949e">未发现需处理的问题</p>';
+    }
+    result.innerHTML=html;
+    updateStats();
+  }catch(e){
+    result.innerHTML=`<h2>📋 分析结果</h2><p class="status-error">请求失败: ${e.message}</p>`;
+  }finally{
+    btn.disabled=false;
+    loading.style.display='none';
+  }
+}
+async function updateStats(){
+  try{
+    const resp=await fetch('/api/stats');
+    const d=await resp.json();
+    document.getElementById('totalTokens').textContent=d.total_tokens>1000000?(d.total_tokens/1000000).toFixed(1)+'M':(d.total_tokens/1000).toFixed(1)+'K';
+    document.getElementById('totalReqs').textContent=d.total_requests;
+    document.getElementById('avgTokens').textContent=d.total_requests>0?Math.round(d.total_tokens/d.total_requests).toLocaleString()+' ':'0';
+    document.getElementById('tokenBar').style.width=Math.min(100,d.total_tokens/8000000*100)+'%';
+  }catch(e){}
+}
+setInterval(updateStats,5000);
+</script>
+</body>
+</html>

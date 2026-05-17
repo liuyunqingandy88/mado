@@ -1,0 +1,33 @@
+# MADO - Multi-Agent Dev Orchestrator Configuration
+# Supports: MiMo, Claude, GPT, DeepSeek, and more
+
+llm:
+  provider: anthropic        # anthropic | openai | mimo | deepseek
+  model: claude-sonnet-4-6
+  api_key: ${ANTHROPIC_API_KEY}
+  base_url: ${ANTHROPIC_BASE_URL:-https://api.anthropic.com}
+  max_tokens: 8192
+  temperature: 0.3
+
+# Token usage tracking
+token_tracking:
+  enabled: true
+  log_file: ./token_usage.log
+  daily_budget: 8000000       # 8M tokens/day
+
+# Agent configuration
+agents:
+  analyzer:
+    max_context_tokens: 100000
+    chunk_size: 50000
+  security:
+    scan_rules: [sql_injection, xss, hardcoded_secrets, path_traversal, insecure_deps]
+  refactor:
+    max_diff_size: 20000
+    auto_commit: false
+
+# Orchestrator settings
+orchestrator:
+  max_parallel_agents: 5
+  max_reasoning_rounds: 50
+  context_window: 128000
